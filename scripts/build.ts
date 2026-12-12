@@ -64,6 +64,17 @@ export async function compile(target: Target, outDir: string = DIST): Promise<st
   );
   const code = await build.exited;
   if (code !== 0) throw new Error(`bun build failed for ${target} (exit ${String(code)})`);
+  if (process.platform === 'darwin' && target.startsWith('darwin-')) {
+    // Bun 1.4.0's appended bundle invalidates its linker ad-hoc signature. Repair
+    // local integrity before checksums/tests; '-' uses no identity or signing key.
+    // This is not Developer ID signing, notarization or Gatekeeper acceptance.
+    for (const args of [['--force', '--sign', '-', outfile], ['--verify', '--verbose=2', outfile]]) {
+      const signing = Bun.spawn(['/usr/bin/codesign', ...args], {
+        stdout: 'inherit', stderr: 'inherit',
+      });
+      if ((await signing.exited) !== 0) throw new Error(`codesign failed for ${target}`);
+    }
+  }
   return outfile;
 }
 

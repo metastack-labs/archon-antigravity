@@ -1,5 +1,10 @@
 # Archon compatibility
 
+This document records the original protocol update validation. The subsequent
+Linux release is `metastack-v0.1.0-protocol6`; see [MACOS.md](MACOS.md) for the
+macOS extension and its separate native candidate/release process. Historical
+pre-publication and platform caveats below describe that original check.
+
 Validated on Linux x64, 2026-12-12. No global binaries, provider registrations,
 account selections or model defaults were changed. No model turn was sent.
 

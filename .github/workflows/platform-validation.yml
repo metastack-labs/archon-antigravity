@@ -85,7 +85,7 @@ jobs:
               otool -L "dist/archon-provider-agy-$TARGET"
               otool -l "dist/archon-provider-agy-$TARGET" | sed -n '/LC_BUILD_VERSION/,+6p; /LC_VERSION_MIN_MACOSX/,+4p'
               codesign -dvv "dist/archon-provider-agy-$TARGET" 2>&1 || true
-              codesign --verify --verbose=2 "dist/archon-provider-agy-$TARGET" 2>&1 || true
+              codesign --verify --verbose=2 "dist/archon-provider-agy-$TARGET" 2>&1
             fi
           } > dist/platform.txt
           cat dist/platform.txt
