@@ -1,13 +1,29 @@
-# macOS validation and successor release
+# macOS validation and release delivery
 
 The protocol-6 implementation at `ec6bc9df9882cce4b913a9e118e85eb7582e9c25`
 already has Darwin targets, POSIX subprocess handling, pipe-based stdio, and
 `AGY_BIN_PATH` / assistant config / PATH / `~/.local/bin/agy` lookup. No
 Mac-specific runtime change has been demonstrated. Native validation did reveal
-that Bun 1.4.0 appends the bundle with an invalid linker ad-hoc signature;
+that Bun 1.4.0 leaves invalid embedded signatures after appending the bundle
+(linker ad-hoc on arm64, inherited Bun publisher signature on Intel);
 `scripts/build.ts` now repairs it with keyless `codesign --force --sign -`
-on Mac before testing and hashing, and requires signature verification. The published
-`metastack-v0.1.0-protocol6` contains Linux x64 only and stays unchanged.
+on Mac before testing and hashing, and requires signature verification. The original
+`metastack-v0.1.0-protocol6` contains Linux x64 only and stays unchanged. The
+[successor release](https://github.com/metastack-labs/archon-antigravity/releases/tag/metastack-v0.1.0-protocol6-macos.1)
+is published at reviewed source `da4a58768b0f0754a7b8d4c40ae146d8c9d3c4ef`,
+with both Mac architectures and the identical working Linux x64 bytes.
+
+Normal pinned installs using official released Archon 0.19.0 binaries passed on
+macOS **15.8.3** arm64 and Intel in [delivery CI](https://github.com/metastack-labs/archon-antigravity/actions/runs/49020556869).
+Each downloaded the public release through ordinary `archon plugin add`, verified
+checksums, initialized protocol 6 and wrote a receipt with the reviewed SHA/hash.
+The delivery harness runs on `kamescg/macos-antigravity-delivery`; it downloads
+reviewed assets without rebuilding provider code. Empty homes and a minimal
+environment exclude agy and account credentials. This is released-install
+evidence, separate from the earlier draft byte comparison and source inspector.
+After selecting the complete successor as latest, normal unpinned installation
+also passed on both Mac architectures in [latest-resolution CI](https://github.com/metastack-labs/archon-antigravity/actions/runs/49020642031),
+and in a disposable local Linux home. The working user Linux install was preserved.
 
 ## Native candidate pipeline
 
@@ -62,8 +78,10 @@ and native acceptance of the final signed bytes.
 
 ## Reviewed release procedure
 
-Proposed new tag: `metastack-v0.1.0-protocol6-macos.1`, on the reviewed feature
-commit. Keep the old tag, release and installed Linux plugin unchanged. Never
+Delivered tag: `metastack-v0.1.0-protocol6-macos.1`, on reviewed source
+`da4a58768b0f0754a7b8d4c40ae146d8c9d3c4ef`. The procedure below describes the
+gates used for this delivery and future successors. Keep the old tag, release
+and installed Linux plugin unchanged. Never
 publish the Mac-only candidates as latest: normal Linux installs resolve latest.
 
 1. Download the successful pipeline's three archives and inspect their run SHA,
@@ -82,14 +100,13 @@ publish the Mac-only candidates as latest: normal Linux installs resolve latest.
 5. Coordinator reviews source, green native run and final asset hashes before
    creating the successor draft. Do not push a `v*` tag: inherited `release.yml`
    auto-publishes all six targets and lacks this native artifact acceptance gate.
-   The proposed `metastack-*` tag does not trigger it.
-6. In the subsequent release task, upload all assets to a new draft, download and
+   The delivered `metastack-*` tag does not trigger it.
+6. In release delivery, upload all assets to a new draft, download and
    compare them, and test normal official CLI installation in disposable native
    homes on each Mac architecture before claiming full download/install readiness.
    Publish the completed multi-platform release as latest only after review.
 
-After publication the supported command is
+The pinned install command is
 `archon plugin add metastack-labs/archon-antigravity@metastack-v0.1.0-protocol6-macos.1`.
-Until then it is a proposed tag, not an installable release. On a real authorized
-Mac, native agy login and a bounded actual model turn/resume remain acceptance
+On a real authorized Mac, native agy login and a bounded actual model turn/resume remain acceptance
 work; no Mac host/account route is presently available in this task.

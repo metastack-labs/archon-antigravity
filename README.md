@@ -17,15 +17,15 @@ For each turn the plugin starts the `agy` you have installed, hands it the promp
 
 - **Archon 0.19.0**, using provider-plugin protocol **6**, is the current tested stable release. Protocol **4** (tested with the Archon 0.18.0 contract) and the historical, unreleased protocol **5** remain supported through a compatibility bridge. The manifest retains the upstream `>=0.15.0` minimum; only 0.18.0 and 0.19.0 release contracts were exercised here. These protocol numbers are separate from Archon's release version and `agy`'s CLI version.
 - **The Antigravity CLI, installed and signed in.** Run `agy` once in a terminal and complete the sign-in. Version 1.5.22 or later is recommended: older versions have no `agy usage` command, so the sign-in cannot be checked before a run and a used-up quota cannot be told apart from other failures.
-- Linux x64 is published and live-tested. macOS arm64/x64 candidates use native CI; see [Mac validation and release plan](MACOS.md). Other build targets remain in source without a new runtime claim.
+- Linux x64 is published and live-tested. macOS arm64/x64 is published with native synthetic transport and normal official CLI install validation; see [Mac validation and delivery](MACOS.md). Other build targets remain in source without a new runtime claim.
 
 ## Install
 
-The published `metastack-v0.1.0-protocol6` release provides Linux x64. The macOS extension is prepared separately; [MACOS.md](MACOS.md) describes native candidate checks and the successor release review.
+The published [metastack-v0.1.0-protocol6-macos.1 release](https://github.com/metastack-labs/archon-antigravity/releases/tag/metastack-v0.1.0-protocol6-macos.1) provides macOS arm64, macOS Intel x64 and Linux x64. [MACOS.md](MACOS.md) records native validation and delivery limits.
 Original upstream releases advertising protocol 5 fail to connect to Archon 0.19.0;
 changing the manifest's Archon version range cannot fix that handshake.
 
-For the published Linux release:
+Install the published release:
 
 ```sh
 archon plugin add metastack-labs/archon-antigravity
@@ -218,7 +218,7 @@ The same terms allow an outside orchestrator to start the unmodified official `a
 - The model `agy` actually used is not confirmed: `agy` reports back the id it was asked for.
 - A failing custom model defined in `agy`'s own settings may be reported as `misconfigured` if `agy models` does not list it.
 - Not yet observed with a real account, and so handled from `agy`'s documented formats only: a used-up quota, and an expired sign-in.
-- Upstream reports model turns against real `agy` 1.5.25 on Windows x64. The published Linux protocol-6 release passed a real turn and resumed continuation on `agy` 1.5.25. Mac candidate checks use a synthetic agy; see [native validation limits](MACOS.md). No new Windows validation is claimed.
+- Upstream reports model turns against real `agy` 1.5.25 on Windows x64. The published Linux protocol-6 release passed a real turn and resumed continuation on `agy` 1.5.25. Mac transport checks use a synthetic agy; normal installation uses the official released Archon CLI with no agy/account; see [native validation limits](MACOS.md). No new Windows validation is claimed.
 
 ## Development
 
