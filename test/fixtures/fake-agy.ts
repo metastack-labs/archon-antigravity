@@ -90,6 +90,7 @@ function record(stdin: string): void {
   appendFileSync(
     path,
     `${JSON.stringify({
+      pid: process.pid,
       argv,
       stdin,
       cwd: process.cwd(),

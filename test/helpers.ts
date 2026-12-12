@@ -44,6 +44,7 @@ export function onlyResult(chunks: readonly ProviderChunk[]): Chunk<'result'> {
 }
 
 export interface Invocation {
+  pid: number;
   argv: string[];
   stdin: string;
   cwd: string;

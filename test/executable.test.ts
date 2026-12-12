@@ -30,7 +30,7 @@ let space: Workspace;
 
 beforeAll(async () => {
   binDir = mkdtempSync(join(tmpdir(), 'archon-agy-exe-'));
-  pluginPath = await compile(hostTarget(), binDir);
+  pluginPath = process.env.AGY_TEST_EXECUTABLE ?? await compile(hostTarget(), binDir);
   fakeAgyPath = join(binDir, `fake-agy${EXE}`);
   const build = Bun.spawn(
     [process.execPath, 'build', '--compile', FAKE_AGY, '--outfile', fakeAgyPath],
@@ -48,6 +48,18 @@ beforeEach(() => {
 afterEach(() => {
   space.dispose();
 });
+
+async function expectProcessGone(pid: number): Promise<void> {
+  const deadline = Date.now() + 5000;
+  do {
+    try { process.kill(pid, 0); } catch (error) {
+      expect((error as NodeJS.ErrnoException).code).toBe('ESRCH');
+      return;
+    }
+    await Bun.sleep(25);
+  } while (Date.now() < deadline);
+  throw new Error(`synthetic agy ${pid} survived shutdown`);
+}
 
 function useScenario(scenario: string, usage = 'ok'): void {
   writeFileSync(join(space.dir, 'control.json'), JSON.stringify({ scenario, usage }));
@@ -300,9 +312,26 @@ describe('the compiled plugin', () => {
       expect(ofType(chunks, 'tool_call')).toHaveLength(1);
       expect(ofType(chunks, 'result')).toEqual([]);
       expect(ofType(chunks, 'settled')).toEqual([]);
+      const pid = space.turns()[0]?.pid;
+      expect(pid).toBeNumber();
+      // Cancellation must end the native subprocess, not merely stop forwarding events.
+      await expectProcessGone(pid!);
 
       useScenario('ok');
       expect(onlyResult(await collect(host.sendQuery(PROMPT, space.dir))).text).toBe('ok\n');
+    });
+  }, 60_000);
+
+  test('closing an active turn exits cleanly and stops agy', async () => {
+    useScenario('hang');
+    await withExecutable(connectProvider, async host => {
+      for await (const chunk of host.sendQuery(PROMPT, space.dir)) {
+        if (chunk.type === 'tool_call') break;
+      }
+      await host.close();
+      const pid = space.turns()[0]?.pid;
+      expect(pid).toBeNumber();
+      await expectProcessGone(pid!);
     });
   }, 60_000);
 });
