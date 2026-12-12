@@ -1,8 +1,8 @@
 # Vendored: `@archon/provider-contract`
 
 This folder is a copy of `packages/provider-contract` from
-[coleam00/Archon](https://github.com/coleam00/Archon), taken from the `dev` branch at commit
-`6885e41343c07b5f67fe893e369e1fb017071af9` (package version `0.18.0`, plugin protocol `5`).
+[coleam00/Archon](https://github.com/coleam00/Archon), taken from release `v0.19.0` at commit
+`f94d0e8e400abdd44dd9cbfdc1fe65e7faf582fc` (package version `0.19.0`, plugin protocol `6`).
 
 Archon does not publish this package to npm yet. Its community-provider guide says to vendor
 the contract package until the versioned SDK ships.
@@ -15,7 +15,7 @@ Nothing in the kept files was edited. These were left out:
 - `src/scripts/` (JSON Schema generator)
 - `src/fixtures/` (the deterministic test provider)
 - `src/plugin/fixtures/acp.ts`, `src/plugin/fixtures/provider.ts`,
-  `src/plugin/fixtures/protocol-5-baseline.schema.json`
+  `src/plugin/fixtures/protocol-6-baseline.schema.json`
 - `schema/` (generated JSON Schema)
 - upstream `package.json` scripts, `devDependencies` and `peerDependencies`; the
   `package.json` here keeps only the name, version, exports and the `zod` dependency

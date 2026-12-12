@@ -82,7 +82,7 @@ export function buildTurnArgs(input: TurnArgsInput): string[] {
 
 /**
  * The system prompt of a request. An Archon on plugin protocol 4 sends a node's prompt in
- * `nodeConfig.systemPrompt`; protocol 5 sends every prompt in `systemPrompt`.
+ * `nodeConfig.systemPrompt`; protocols 5 and 6 send every prompt in `systemPrompt`.
  */
 function requestSystemPrompt(
   options: Pick<SendQueryOptions, 'systemPrompt' | 'nodeConfig'>
@@ -112,7 +112,7 @@ ${prompt}`;
 
 /**
  * The JSON Schema the reply must meet. An Archon on plugin protocol 4 sends a node's schema
- * as `nodeConfig.output_format`; protocol 5 sends every schema in `outputFormat`.
+ * as `nodeConfig.output_format`; protocols 5 and 6 send every schema in `outputFormat`.
  */
 export function requestOutputSchema(
   options: Pick<SendQueryOptions, 'outputFormat' | 'nodeConfig'> | undefined

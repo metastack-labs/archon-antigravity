@@ -9,6 +9,8 @@ import {
   streamPair,
   type PluginIO,
 } from '@archon/provider-contract/plugin';
+import { runProviderConformance as runV5 } from './fixtures/archon-protocol-5/src/conformance';
+import { connectProvider as connectProviderV5 } from './fixtures/archon-protocol-5/src/plugin/index';
 import { z } from 'zod';
 import manifest from '../archon-plugin.json';
 import packageJson from '../package.json';
@@ -78,8 +80,8 @@ async function withPlugin<T extends { close(): Promise<void> }, R>(
 
 describe('descriptor', () => {
   test('names the provider, its protocol and no credentials', () => {
-    expect(PROVIDER_PLUGIN_PROTOCOL).toBe(5);
-    expect(descriptor.protocol).toBe(5);
+    expect(PROVIDER_PLUGIN_PROTOCOL).toBe(6);
+    expect(descriptor.protocol).toBe(6);
     expect(descriptor.id).toBe('agy');
     expect(descriptor.credentials).toEqual({ kind: 'static', specs: [] });
     expect(descriptor.config?.stripUnknownKeys).toBe(true);
@@ -133,10 +135,11 @@ describe('descriptor', () => {
   });
 });
 
-describe('a host on protocol 5', () => {
+describe.each([[6, connectProvider], [5, connectProviderV5]] as const)(
+  'a host on protocol %d', (protocol, connect) => {
   test('handshakes, runs a turn and reads the provider information', async () => {
-    await withPlugin(connectProvider, async host => {
-      expect(host.descriptor).toEqual(descriptor);
+    await withPlugin<Awaited<ReturnType<typeof connect>>, void>(io => connect(io), async host => {
+      expect(host.descriptor).toEqual({ ...descriptor, protocol });
       const chunks = await collect(
         host.sendQuery(PROMPT, space.dir, undefined, {
           model: 'gemini-4-neon',
@@ -181,7 +184,7 @@ describe('a host on protocol 5', () => {
   });
 
   test('conforms over the wire, failures and a tool turn included', async () => {
-    await withPlugin(connectProvider, async host => {
+    await withPlugin<Awaited<ReturnType<typeof connect>>, void>(io => connect(io), async host => {
       const turn =
         (scenario: string, usage = 'ok', model?: string) =>
         async function* (): AsyncGenerator<ProviderChunk> {
@@ -189,7 +192,7 @@ describe('a host on protocol 5', () => {
           yield* host.sendQuery(PROMPT, space.dir, undefined, model ? { model } : {});
         };
       expect(
-        await runProviderConformance({
+        await (protocol === 5 ? runV5 : runProviderConformance)({
           capabilities: host.getCapabilities(),
           turns: [
             { name: 'plain reply', run: turn('ok') },
@@ -223,7 +226,7 @@ describe('a host on protocol 5', () => {
   }, 120_000);
 
   test('a cancelled turn ends without a result and the plugin serves the next one', async () => {
-    await withPlugin(connectProvider, async host => {
+    await withPlugin<Awaited<ReturnType<typeof connect>>, void>(io => connect(io), async host => {
       useScenario('hang');
       const abort = new AbortController();
       const chunks: ProviderChunk[] = [];
@@ -242,6 +245,44 @@ describe('a host on protocol 5', () => {
   }, 30_000);
 });
 
+describe('protocol 6 request additions', () => {
+  test('keeps request credentials out of agy invocations and responses', async () => {
+    await withPlugin(connectProvider, async host => {
+      const secret = 'test-only-archon-credential';
+      let rotations = 0;
+      const chunks = await collect(host.sendQuery(PROMPT, space.dir, undefined, {
+        userCredentials: [
+          { vendor: 'synthetic', kind: 'api_key', key: secret },
+          { vendor: 'synthetic-oauth', kind: 'oauth', grant: { access: secret } },
+        ],
+        onUserCredentialRotated: async () => { rotations++; },
+      }));
+      expect(onlyResult(chunks).text).toBe('ok\n');
+      expect(rotations).toBe(0);
+      expect(JSON.stringify(chunks)).not.toContain(secret);
+      expect(space.turns()).toHaveLength(1);
+      expect(space.invocations().every(call => call.credentialLeak === false)).toBe(true);
+      expect(JSON.stringify(space.invocations())).not.toContain(secret);
+    });
+  });
+
+  test('diagnoses the host-resolved model before the assistant default', async () => {
+    await withPlugin(connectProvider, async host => {
+      const signal = new AbortController().signal;
+      const invalid = await host.diagnose({
+        signal, model: 'gemini-9', assistantConfig: { model: 'gemini-4-neon' },
+      });
+      expect(invalid.checks.find(check => check.id === 'agy-models')).toMatchObject({
+        status: 'warn', message: expect.stringContaining('gemini-9'),
+      });
+      const valid = await host.diagnose({
+        signal, model: 'gemini-4-neon', assistantConfig: { model: 'gemini-9' },
+      });
+      expect(valid.checks.find(check => check.id === 'agy-models')?.status).toBe('ok');
+    });
+  });
+});
+
 describe('a host on protocol 4 (Archon 0.18.0)', () => {
   test('is the released contract, on another protocol than the plugin is built on', () => {
     expect(PROTOCOL_V4).toBe(4);
@@ -250,7 +291,7 @@ describe('a host on protocol 4 (Archon 0.18.0)', () => {
   test('gets a protocol-4 descriptor and runs a turn its own way', async () => {
     await withPlugin(connectProviderV4, async host => {
       expect(host.descriptor.protocol).toBe(4);
-      expect({ ...host.descriptor, protocol: 5 }).toEqual(descriptor);
+      expect({ ...host.descriptor, protocol: 6 }).toEqual(descriptor);
 
       useScenario('structured');
       const schema = { type: 'object', properties: { capital: { type: 'string' } } };
@@ -360,18 +401,18 @@ describe('protocol bridge', () => {
     (reply?.result as { agentCapabilities: { _meta: { archon: { protocol: number } } } } | undefined)
       ?.agentCapabilities._meta.archon.protocol;
 
-  test.each([4, 5])('answers a protocol-%d host in its own protocol and serves it', async protocol => {
+  test.each([4, 5, 6])('answers a protocol-%d host in its own protocol and serves it', async protocol => {
     const [handshake, models] = await exchange([initialize(1, protocol), listModels(2)]);
     expect(advertised(handshake)).toBe(protocol);
     expect(models?.result).toBeDefined();
     expect(models?.error).toBeUndefined();
   });
 
-  test.each([2, 3, 6])(
+  test.each([2, 3, 7])(
     'tells a protocol-%d host which protocol it speaks and serves it nothing',
     async protocol => {
       const [handshake, models] = await exchange([initialize(1, protocol), listModels(2)]);
-      expect(advertised(handshake)).toBe(5);
+      expect(advertised(handshake)).toBe(6);
       expect(models?.result).toBeUndefined();
       expect(models?.error).toBeDefined();
     }
@@ -395,7 +436,7 @@ describe('protocol bridge', () => {
     await writer.close();
     const received = (await arriving).split('\n').filter(line => line !== '');
     expect(received).toHaveLength(3);
-    expect(JSON.parse(received[0] ?? '')).toEqual(initialize(7, 5));
+    expect(JSON.parse(received[0] ?? '')).toEqual(initialize(7, 6));
     expect(`${received[1] ?? ''}\n`).toBe(sent[1] ?? '');
     expect(`${received[2] ?? ''}\n`).toBe(sent[2] ?? '');
     await bridged.writable.close();

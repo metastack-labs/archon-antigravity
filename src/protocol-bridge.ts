@@ -2,19 +2,13 @@ import type { PluginIO } from '@archon/provider-contract/plugin';
 import { PROVIDER_PLUGIN_PROTOCOL } from '@archon/provider-contract/plugin/wire';
 
 /**
- * Archon refuses a plugin whose protocol number differs from its own. This plugin is built
- * on protocol 5, and the one release on protocol 4 (Archon 0.18.0) differs from it only in
- * ways this provider does not use or already handles:
- *
- *  - protocol 5 added `refused` to `tool_call_update`; this provider never sends it;
- *  - protocol 4 sends a node's system prompt and output schema inside `nodeConfig`;
- *    `args.ts` reads both places.
- *
- * So the bridge answers a protocol-4 host as protocol 4: it rewrites the number in the
- * host's `initialize` request on the way in and in the descriptor on the way out. Every
- * other message passes through byte for byte.
+ * Protocol 6 is native. Protocol 5 lacks credential request data and rotation, which
+ * this provider does not consume (its credential catalog is empty). Protocol 4 also
+ * carries node prompts and output schemas in nodeConfig; args.ts handles those copies.
+ * No protocol-5-only refused tool update is emitted. Independent pinned hosts exercise
+ * these subsets over streams and compiled stdio. Only initialize is rewritten.
  */
-export const BRIDGED_PROTOCOLS: readonly number[] = [4];
+export const BRIDGED_PROTOCOLS: readonly number[] = [4, 5];
 
 type JsonObject = Record<string, unknown>;
 

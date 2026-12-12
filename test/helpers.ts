@@ -50,6 +50,7 @@ export interface Invocation {
   jsonSchema?: unknown;
   settings?: unknown;
   marker?: string;
+  credentialLeak?: boolean;
 }
 
 export interface Workspace {

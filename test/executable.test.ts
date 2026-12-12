@@ -11,6 +11,7 @@ import { compile, hostTarget } from '../scripts/build';
 import { descriptor } from '../src/descriptor';
 // The host side of the contract as Archon 0.15.0 to 0.18.0 ship it (plugin protocol 4).
 import { connectProvider as connectProviderV4 } from './fixtures/archon-0.18.0/src/plugin/index';
+import { connectProvider as connectProviderV5 } from './fixtures/archon-protocol-5/src/plugin/index';
 import { collect, FAKE_AGY, ofType, onlyResult, workspace, type Workspace } from './helpers';
 
 /**
@@ -152,7 +153,7 @@ describe('the compiled plugin', () => {
     expect(space.invocations()).toEqual([]);
   }, 30_000);
 
-  test('runs a turn and answers the information calls for a protocol-5 host', async () => {
+  test('runs a turn and answers the information calls for a protocol-6 host', async () => {
     await withExecutable(connectProvider, async host => {
       const chunks = await collect(
         host.sendQuery(PROMPT, space.dir, undefined, {
@@ -195,10 +196,11 @@ describe('the compiled plugin', () => {
     });
   }, 60_000);
 
-  test('serves a protocol-4 host (Archon 0.15.0 to 0.18.0) in its own protocol', async () => {
-    await withExecutable(connectProviderV4, async host => {
-      expect(host.descriptor.protocol).toBe(4);
-      expect({ ...host.descriptor, protocol: 5 }).toEqual(descriptor);
+  test.each([[4, connectProviderV4], [5, connectProviderV5]] as const)(
+    'serves a legacy protocol-%d host in its own protocol', async (protocol, connect) => {
+    await withExecutable<Awaited<ReturnType<typeof connect>>, void>(io => connect(io), async host => {
+      expect(host.descriptor.protocol).toBe(protocol);
+      expect({ ...host.descriptor, protocol: 6 }).toEqual(descriptor);
       useScenario('structured');
       const schema = { type: 'object', properties: { capital: { type: 'string' } } };
       const chunks = (await collect(
@@ -210,6 +212,33 @@ describe('the compiled plugin', () => {
       const [call] = space.turns();
       expect(call?.stdin).toContain('Node prompt.');
       expect(call?.jsonSchema).toEqual(schema);
+    });
+  }, 60_000);
+
+  test('honors request prompts and output schemas and resumes the confirmed session on protocol 6', async () => {
+    await withExecutable(connectProvider, async host => {
+      useScenario('structured');
+      const schema = { type: 'object', properties: { capital: { type: 'string' } } };
+      const chunks = await collect(host.sendQuery(PROMPT, space.dir, undefined, {
+        systemPrompt: ['Be terse.', 'Preserve accuracy.'],
+        outputFormat: { type: 'json_schema', schema },
+        nodeConfig: { systemPrompt: 'Stale prompt.', output_format: { type: 'string' } },
+      }));
+      const result = onlyResult(chunks);
+      expect(result.structuredOutput).toEqual({ capital: 'Paris', confidence: 1 });
+      if (!result.sessionId) throw new Error('resumable result must name its session');
+      expect(ofType(chunks, 'session')).toEqual([{ type: 'session', sessionId: result.sessionId }]);
+      const [call] = space.turns();
+      const message: { message: { content: string } } = JSON.parse(call?.stdin ?? '');
+      expect(message.message.content).toContain('Be terse.\n\nPreserve accuracy.');
+      expect(message.message.content).not.toContain('Stale prompt.');
+      expect(call?.jsonSchema).toEqual(schema);
+
+      useScenario('ok');
+      const resumed = onlyResult(await collect(host.sendQuery(PROMPT, space.dir, result.sessionId)));
+      expect(resumed.resumed).toBe(true);
+      const argv = space.turns()[1]?.argv ?? [];
+      expect(argv[argv.indexOf('--conversation') + 1]).toBe(result.sessionId);
     });
   }, 60_000);
 

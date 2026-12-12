@@ -96,6 +96,10 @@ function record(stdin: string): void {
       jsonSchema: fileFlag('--json-schema'),
       settings: fileFlag('--settings'),
       marker: process.env.FAKE_AGY_MARKER,
+      // Only detect the synthetic credential used by the protocol-6 regression test.
+      credentialLeak: Object.values(process.env).some(value =>
+        value?.includes('test-only-archon-credential')
+      ),
     })}\n`
   );
 }

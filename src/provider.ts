@@ -485,6 +485,7 @@ export class AgyProvider implements IAgentProvider {
         timeoutMs: SHORT_COMMAND_TIMEOUT_MS,
       });
 
+    const model = request.model ?? config.model;
     const version = await run(['--version']);
     request.signal.throwIfAborted();
     const versionOk = !version.spawnError && !version.timedOut && version.code === 0;
@@ -536,12 +537,12 @@ export class AgyProvider implements IAgentProvider {
         message: '"agy models" returned no model list',
         remedy: 'Run "agy models" in a terminal to see why',
       });
-    } else if (config.model !== undefined && !catalogHasModel(catalog, config.model)) {
+    } else if (model !== undefined && !catalogHasModel(catalog, model)) {
       checks.push({
         id: 'agy-models',
         label: 'Antigravity models',
         status: 'warn',
-        message: `assistants.agy.model is "${config.model}", which "agy models" does not list (${String(catalog.models.length)} models listed)`,
+        message: `Requested model is "${model}", which "agy models" does not list (${String(catalog.models.length)} models listed)`,
         remedy:
           'Use an id from "agy models", or keep it if it is a custom model in agy\'s own settings',
       });
@@ -550,7 +551,7 @@ export class AgyProvider implements IAgentProvider {
         id: 'agy-models',
         label: 'Antigravity models',
         status: 'ok',
-        message: `${String(catalog.models.length)} models listed${config.model !== undefined ? `; "${config.model}" is one of them` : ''}`,
+        message: `${String(catalog.models.length)} models listed${model !== undefined ? `; "${model}" is one of them` : ''}`,
       });
     }
 
