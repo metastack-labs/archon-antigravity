@@ -29,7 +29,7 @@ jobs:
       - name: Normal official released CLI installation in empty native homes
         env:
           EXPECTED_TARGET: ${{ matrix.target }}
-          VERIFY_LATEST: 'false'
+          VERIFY_LATEST: 'true'
         run: python3 .github/scripts/check-release-install.py
       - uses: actions/upload-artifact@v4
         with:
