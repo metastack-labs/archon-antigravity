@@ -1,0 +1,39 @@
+name: Released native install validation
+
+on:
+  push:
+    branches: [kamescg/macos-antigravity-delivery]
+    paths:
+      - '.github/workflows/release-install-validation.yml'
+      - '.github/scripts/check-release-install.py'
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: darwin-arm64
+          - runner: macos-15-intel
+            target: darwin-x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Normal official released CLI installation in empty native homes
+        env:
+          EXPECTED_TARGET: ${{ matrix.target }}
+          VERIFY_LATEST: 'false'
+        run: python3 .github/scripts/check-release-install.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: released-install-${{ matrix.target }}
+          path: delivery-evidence/
+          if-no-files-found: error
+          retention-days: 14
